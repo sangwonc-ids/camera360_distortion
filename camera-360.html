@@ -1,0 +1,1778 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>360 카메라 뷰어 데모</title>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #020617 60%);
+      color: #e2e8f0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+    }
+
+    main {
+      width: min(1040px, 100%);
+      display: grid;
+      gap: 20px;
+    }
+
+    .panel {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 20px;
+      padding: 24px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 20px 50px rgba(8, 11, 27, 0.45);
+      display: grid;
+      gap: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.8rem, 3vw, 2.4rem);
+    }
+
+    p.description {
+      margin: 0;
+      line-height: 1.6;
+      color: #94a3b8;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    button {
+      border: 0;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 16px;
+      font-weight: 600;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      color: #0f172a;
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+      box-shadow: 0 12px 30px rgba(37, 99, 235, 0.35);
+    }
+
+    select.secondary {
+      appearance: none;
+      -webkit-appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 500;
+      background: rgba(15, 23, 42, 0.55);
+      color: #e2e8f0;
+      cursor: pointer;
+      transition: filter 0.18s ease, box-shadow 0.18s ease;
+      box-shadow: 0 12px 28px rgba(148, 163, 184, 0.2);
+    }
+
+    select.secondary:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45);
+    }
+
+    select.secondary:hover {
+      filter: brightness(1.08);
+    }
+
+    button:active {
+      transform: translateY(1px) scale(0.99);
+    }
+
+    button:hover:not(:disabled) {
+      filter: brightness(1.05);
+      box-shadow: 0 18px 40px rgba(56, 189, 248, 0.4);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      filter: grayscale(30%);
+      opacity: 0.55;
+      box-shadow: none;
+    }
+
+    button.secondary {
+      background: rgba(148, 163, 184, 0.2);
+      color: #e2e8f0;
+      box-shadow: none;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+
+    button.secondary:hover:not(:disabled) {
+      filter: brightness(1.08);
+      box-shadow: 0 12px 28px rgba(148, 163, 184, 0.25);
+    }
+
+    .slider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(148, 163, 184, 0.08);
+      padding: 10px 16px;
+      border-radius: 999px;
+    }
+
+    .slider.compact {
+      padding: 8px 14px;
+    }
+
+    .slider.compact input[type="range"] {
+      width: 120px;
+    }
+
+    #fisheyeControls[hidden] {
+      display: none;
+    }
+
+    button.secondary.active {
+      background: linear-gradient(135deg, rgba(45, 212, 191, 0.25), rgba(59, 130, 246, 0.35));
+      border-color: rgba(94, 234, 212, 0.45);
+      color: #f8fafc;
+      box-shadow: 0 12px 30px rgba(59, 130, 246, 0.35);
+    }
+
+    .slider span {
+      font-size: 14px;
+      color: #cbd5f5;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 160px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.35);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.5);
+      border: none;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      border: none;
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.5);
+    }
+
+    .status {
+      font-size: 14px;
+      color: #94a3b8;
+      min-height: 20px;
+    }
+
+    canvas {
+      width: 100%;
+      height: clamp(320px, 60vh, 600px);
+      border-radius: 24px;
+      background: radial-gradient(circle at 20% 20%, rgba(148, 163, 184, 0.18), rgba(15, 23, 42, 0.82));
+      border: 1px solid rgba(99, 102, 241, 0.25);
+      box-shadow: inset 0 0 30px rgba(56, 189, 248, 0.08), 0 20px 60px rgba(15, 23, 42, 0.55);
+      touch-action: none;
+      cursor: grab;
+    }
+
+    .viewer {
+      position: relative;
+    }
+
+    #guideCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      pointer-events: none;
+      border-radius: 24px;
+      cursor: default;
+    }
+
+    .viewer canvas.hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .viewer video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 24px;
+      object-fit: cover;
+      background: #0f172a;
+      border: 1px solid rgba(99, 102, 241, 0.25);
+      box-shadow: 0 20px 60px rgba(15, 23, 42, 0.45);
+      display: none;
+    }
+
+    .viewer video.visible {
+      display: block;
+    }
+
+    #rectifiedCanvas {
+      width: 100%;
+      height: clamp(240px, 45vh, 420px);
+      border-radius: 18px;
+      background: radial-gradient(circle at 30% 30%, rgba(51, 65, 85, 0.35), rgba(15, 23, 42, 0.9));
+      border: 1px solid rgba(248, 250, 252, 0.12);
+      box-shadow: 0 16px 36px rgba(15, 23, 42, 0.45);
+      cursor: default;
+      touch-action: none;
+    }
+
+    .panel.rectified h2 {
+      margin: 0;
+      font-size: 18px;
+      color: #f8fafc;
+    }
+
+    #debugCanvas {
+      height: clamp(200px, 35vh, 360px);
+      cursor: default;
+      touch-action: auto;
+    }
+
+    #previewPanel[hidden] {
+      display: none;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    video {
+      display: none;
+    }
+
+    @media (max-width: 720px) {
+      body {
+        padding: 16px;
+      }
+
+      .controls {
+        justify-content: center;
+      }
+
+      canvas {
+        height: clamp(260px, 55vh, 480px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="panel">
+      <h1>360 카메라 뷰어</h1>
+      <p class="description">
+        일반 카메라 입력을 구면에 매핑해 360° 뷰어처럼 탐색할 수 있는 실험용 데모입니다.
+        화면을 드래그해서 시점을 돌려 보세요. 피쉬아이 렌즈라면 "왜곡 보정" 버튼으로 원근 보정된 뷰를 실험할 수 있습니다.
+      </p>
+      <div class="controls">
+        <button id="startBtn">카메라 시작</button>
+        <button id="stopBtn" disabled>카메라 종료</button>
+        <button id="previewToggle" class="secondary">디버그 프리뷰</button>
+        <button id="fisheyeToggle" class="secondary">왜곡 보정</button>
+        <label class="slider">
+          <span>시야각</span>
+          <input id="fovSlider" type="range" min="50" max="110" value="75" />
+        </label>
+        <label class="slider compact" id="fisheyeControls" hidden>
+          <span>보정 FOV</span>
+          <input id="fisheyeFovSlider" type="range" min="120" max="220" value="180" />
+        </label>
+        <select id="calibrationPreset" class="secondary">
+          <option value="equidistant180">Equidistant 180° (기본)</option>
+          <option value="equisolid200">Equisolid 200° (샘플)</option>
+          <option value="custom">커스텀 (수동)</option>
+        </select>
+      </div>
+      <div class="status" id="status">카메라를 시작해 주세요.</div>
+    </section>
+    <div class="viewer">
+      <canvas id="glCanvas"></canvas>
+      <canvas id="guideCanvas"></canvas>
+      <video id="video" playsinline muted></video>
+    </div>
+    <section class="panel rectified" id="rectifiedPanel" hidden>
+      <h2>직선 보정 프레임</h2>
+      <canvas id="rectifiedCanvas"></canvas>
+    </section>
+    <section class="panel preview" id="previewPanel" hidden>
+      <h2>실시간 디버그 프리뷰</h2>
+      <canvas id="debugCanvas"></canvas>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('glCanvas');
+      const video = document.getElementById('video');
+      video.setAttribute('playsinline', '');
+      video.setAttribute('muted', '');
+      video.setAttribute('autoplay', '');
+      video.playsInline = true;
+      video.muted = true;
+      video.autoplay = true;
+
+      const startBtn = document.getElementById('startBtn');
+      const stopBtn = document.getElementById('stopBtn');
+      const fovSlider = document.getElementById('fovSlider');
+      const statusLabel = document.getElementById('status');
+
+      const previewToggle = document.getElementById('previewToggle');
+      const previewPanel = document.getElementById('previewPanel');
+      const debugCanvas = document.getElementById('debugCanvas');
+      const debugCtx = debugCanvas ? debugCanvas.getContext('2d') : null;
+      const guideCanvas = document.getElementById('guideCanvas');
+      const guideCtx = guideCanvas ? guideCanvas.getContext('2d') : null;
+
+      const fisheyeToggle = document.getElementById('fisheyeToggle');
+      const fisheyeControls = document.getElementById('fisheyeControls');
+      const fisheyeFovSlider = document.getElementById('fisheyeFovSlider');
+      const fisheyeLabel = fisheyeControls ? fisheyeControls.querySelector('span') : null;
+      const rectifiedPanel = document.getElementById('rectifiedPanel');
+      const rectifiedCanvas = document.getElementById('rectifiedCanvas');
+
+      const calibrationPresetSelect = document.getElementById('calibrationPreset');
+
+      if (previewToggle) {
+        previewToggle.disabled = true;
+      }
+
+      if (fisheyeToggle) {
+        fisheyeToggle.disabled = true;
+      }
+
+      if (fisheyeFovSlider) {
+        fisheyeFovSlider.disabled = true;
+      }
+
+      let gl;
+      let program;
+      let texture;
+      let matrixLocation;
+      let buffers = null;
+      let textureLocation;
+      let viewRotationLocation;
+      let useFisheyeLocation;
+      let fisheyeFovLocation;
+      let fisheyeCenterLocation;
+      let calibrationCoeffsLocation;
+      let calibrationCenterLocation;
+      let calibrationScaleLocation;
+      let guidesActive = false;
+      let lastGuideWidth = 0;
+      let lastGuideHeight = 0;
+      let lastGuideFov = 0;
+      let rectifiedGl;
+      let rectifiedProgram;
+      let rectifiedTexture;
+      let rectifiedBuffer;
+      const rectifiedUniforms = {};
+      let calibrationUniformsDirty = true;
+      let lensCanvas = null;
+      let lensGl = null;
+      let lensProgram;
+      let lensBuffer;
+      let lensVideoTexture;
+      const lensUniforms = {};
+      let lensFrameReady = false;
+
+      window.addEventListener('error', (event) => {
+        console.error(event.message);
+        setStatus('스크립트 오류 감지: ' + event.message);
+      });
+
+      window.addEventListener('unhandledrejection', (event) => {
+        console.error('Unhandled promise rejection', event.reason);
+        setStatus('예상치 못한 오류: ' + event.reason);
+      });
+
+      const state = {
+        stream: null,
+        animationId: null,
+        yaw: 0,
+        pitch: 0,
+        pointerActive: false,
+        pointerId: null,
+        lastX: 0,
+        lastY: 0,
+        fov: parseFloat(fovSlider.value),
+        videoReady: false,
+        fisheyeEnabled: false,
+        fisheyeFov: parseFloat(fisheyeFovSlider ? fisheyeFovSlider.value : '180'),
+        rectifiedFov: 90,
+        calibrationId: 'equidistant180',
+        calibration: {
+          label: 'Equidistant 180° (기본)',
+          coefficients: [1, 0, 0, 0],
+          center: [0.5, 0.5],
+        },
+        calibrationScale: 1,
+      };
+
+      const calibrationPresets = {
+        equidistant180: {
+          label: 'Equidistant 180° (기본)',
+          coefficients: [1.0, 0.0, 0.0, 0.0],
+          center: [0.5, 0.5],
+          defaultFov: 180,
+          rectifiedFov: 180,
+        },
+        equisolid200: {
+          label: 'Equisolid 200° (샘플)',
+          coefficients: [0.98, 0.12, 0.02, 0.0],
+          center: [0.5, 0.5],
+          defaultFov: 200,
+          rectifiedFov: 200,
+        },
+      };
+
+      const toRadians = (deg) => (deg * Math.PI) / 180;
+
+      function evaluateCalibration(coeffs, theta) {
+        const theta2 = theta * theta;
+        const theta3 = theta2 * theta;
+        const theta5 = theta3 * theta2;
+        const theta7 = theta5 * theta2;
+        return coeffs[0] * theta + coeffs[1] * theta3 + coeffs[2] * theta5 + coeffs[3] * theta7;
+      }
+
+      function updateCalibrationScale() {
+        if (!state.calibration || !state.calibration.coefficients) {
+          return;
+        }
+        const coeffs = state.calibration.coefficients;
+        const maxTheta = toRadians(Math.max(1, state.fisheyeFov) * 0.5);
+        const scale = evaluateCalibration(coeffs, maxTheta);
+        state.calibrationScale = scale > 1e-6 ? scale : 1.0;
+        calibrationUniformsDirty = true;
+        guidesActive = false;
+        lensFrameReady = false;
+      }
+
+      function updateCalibrationUniforms() {
+        if (!gl || !state.calibration) {
+          return;
+        }
+        const coeffs = state.calibration.coefficients;
+        if (calibrationCoeffsLocation) {
+          gl.uniform4f(calibrationCoeffsLocation, coeffs[0], coeffs[1], coeffs[2], coeffs[3]);
+        }
+        if (calibrationCenterLocation) {
+          gl.uniform2f(calibrationCenterLocation, state.calibration.center[0], state.calibration.center[1]);
+        }
+        if (fisheyeCenterLocation) {
+          gl.uniform2f(fisheyeCenterLocation, state.calibration.center[0], state.calibration.center[1]);
+        }
+        if (calibrationScaleLocation) {
+          const safeScale = Number.isFinite(state.calibrationScale) ? state.calibrationScale : 1.0;
+          gl.uniform1f(calibrationScaleLocation, safeScale);
+        }
+        calibrationUniformsDirty = false;
+        lensFrameReady = false;
+      }
+
+      function applyCalibration(presetId) {
+        const preset = calibrationPresets[presetId] || calibrationPresets.equidistant180;
+        if (calibrationPresetSelect && presetId !== 'custom') {
+          calibrationPresetSelect.value = presetId;
+        }
+        if (presetId !== 'custom') {
+          state.calibrationId = presetId;
+          state.calibration = {
+            label: preset.label,
+            coefficients: preset.coefficients.slice(),
+            center: preset.center.slice(),
+          };
+          if (preset.defaultFov) {
+            state.fisheyeFov = preset.defaultFov;
+            if (fisheyeFovSlider) {
+              fisheyeFovSlider.value = String(Math.round(state.fisheyeFov));
+            }
+          }
+          if (preset.rectifiedFov) {
+            state.rectifiedFov = preset.rectifiedFov;
+          } else if (preset.defaultFov) {
+            state.rectifiedFov = preset.defaultFov;
+          } else {
+            state.rectifiedFov = state.fisheyeFov;
+          }
+          setStatus(`${preset.label} 보정 프로파일을 적용했습니다.`);
+        } else {
+          state.calibrationId = 'custom';
+          setStatus('커스텀 보정 모드입니다. 슬라이더로 수동 조정하세요.');
+        }
+        updateCalibrationScale();
+        updateFisheyeLabel(state.fisheyeFov);
+        if (gl) {
+          updateCalibrationUniforms();
+        }
+        lensFrameReady = false;
+        updateViewMode();
+        if (state.fisheyeEnabled && state.stream) {
+          drawFisheyeGuides();
+          renderRectifiedFrame();
+        } else if (!state.fisheyeEnabled) {
+          clearRectifiedFrame();
+        }
+      }
+
+      let showPreview = false;
+
+      function setStatus(message) {
+        statusLabel.textContent = message;
+      }
+
+      function syncPreviewSize() {
+        if (!debugCanvas || !debugCtx || !video.videoWidth) {
+          return;
+        }
+        if (debugCanvas.width !== video.videoWidth || debugCanvas.height !== video.videoHeight) {
+          debugCanvas.width = video.videoWidth;
+          debugCanvas.height = video.videoHeight;
+        }
+      }
+
+      function syncGuideSize(targetWidth, targetHeight) {
+        if (!guideCanvas) {
+          return;
+        }
+        if (targetWidth === undefined || targetHeight === undefined) {
+          const pixelRatio = window.devicePixelRatio || 1;
+          targetWidth = Math.floor(canvas.clientWidth * pixelRatio);
+          targetHeight = Math.floor(canvas.clientHeight * pixelRatio);
+        }
+        if (guideCanvas.width !== targetWidth || guideCanvas.height !== targetHeight) {
+          guideCanvas.width = targetWidth;
+          guideCanvas.height = targetHeight;
+          guidesActive = false;
+        }
+      }
+
+      function clearGuides() {
+        if (!guideCtx || !guideCanvas) {
+          guidesActive = false;
+          return;
+        }
+        if (!guidesActive) {
+          return;
+        }
+        guideCtx.clearRect(0, 0, guideCanvas.width, guideCanvas.height);
+        guidesActive = false;
+      }
+
+      function updateViewMode() {
+        const showFisheye = state.fisheyeEnabled && state.stream;
+        if (canvas) {
+          if (showFisheye) {
+            canvas.classList.remove('hidden');
+          } else {
+            canvas.classList.add('hidden');
+          }
+        }
+        if (guideCanvas) {
+          guideCanvas.style.display = showFisheye ? 'block' : 'none';
+        }
+        if (video) {
+          if (state.stream && !showFisheye) {
+            video.classList.add('visible');
+          } else {
+            video.classList.remove('visible');
+          }
+        }
+        if (showFisheye) {
+          resizeCanvas();
+          renderLensFrame();
+        } else {
+          lensFrameReady = false;
+        }
+      }
+
+      function ensureLensGL() {
+        if (!lensCanvas) {
+          initLensGL();
+        } else if (!document.body.contains(lensCanvas)) {
+          lensCanvas.style.display = 'none';
+          lensCanvas.setAttribute('aria-hidden', 'true');
+          document.body.appendChild(lensCanvas);
+        }
+        return lensGl;
+      }
+
+      function initLensGL() {
+        const width = Math.max(1, video.videoWidth || 640);
+        const height = Math.max(1, video.videoHeight || 360);
+        lensCanvas = document.createElement('canvas');
+        lensCanvas.width = width;
+        lensCanvas.height = height;
+        lensCanvas.style.display = 'none';
+        lensCanvas.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(lensCanvas);
+
+        lensGl = lensCanvas.getContext('webgl');
+        if (!lensGl) {
+          console.warn('Lens warp WebGL 초기화에 실패했습니다.');
+          return;
+        }
+
+        const vertexSource = `
+          attribute vec2 aPosition;
+          varying vec2 vUV;
+          void main() {
+            vUV = (aPosition + 1.0) * 0.5;
+            gl_Position = vec4(aPosition, 0.0, 1.0);
+          }
+        `;
+
+        const fragmentSource = `
+          precision mediump float;
+          varying vec2 vUV;
+          uniform sampler2D uTexture;
+          uniform float uFisheyeFov;
+          uniform float uRectifiedFov;
+          uniform float uAspect;
+          uniform vec4 uCoefficients;
+          uniform vec2 uCenter;
+          uniform float uScale;
+
+          float evaluateRadius(float theta) {
+            float theta2 = theta * theta;
+            float theta3 = theta2 * theta;
+            float theta5 = theta3 * theta2;
+            float theta7 = theta5 * theta2;
+            return uCoefficients.x * theta + uCoefficients.y * theta3 + uCoefficients.z * theta5 + uCoefficients.w * theta7;
+          }
+
+          float evaluateDerivative(float theta) {
+            float theta2 = theta * theta;
+            float theta4 = theta2 * theta2;
+            float theta6 = theta4 * theta2;
+            return uCoefficients.x + 3.0 * uCoefficients.y * theta2 + 5.0 * uCoefficients.z * theta4 + 7.0 * uCoefficients.w * theta6;
+          }
+
+          float solveTheta(float targetRadius, float maxTheta) {
+            float theta = targetRadius * maxTheta;
+            float scale = max(uScale, 1e-6);
+            for (int i = 0; i < 5; i++) {
+              float radius = evaluateRadius(theta) / scale;
+              float diff = radius - targetRadius;
+              float deriv = evaluateDerivative(theta) / scale;
+              if (abs(deriv) < 1e-6) {
+                break;
+              }
+              theta -= diff / deriv;
+              theta = clamp(theta, 0.0, maxTheta);
+            }
+            return theta;
+          }
+
+          void main() {
+            vec2 flipped = vec2(1.0 - vUV.x, vUV.y);
+            vec2 delta = flipped - uCenter;
+            float radius = length(delta);
+            if (radius > 1.2) {
+              gl_FragColor = vec4(0.0);
+              return;
+            }
+
+            float maxTheta = radians(uFisheyeFov * 0.5);
+            float theta = solveTheta(radius, maxTheta);
+            if (theta > maxTheta) {
+              gl_FragColor = vec4(0.0);
+              return;
+            }
+
+            float phi = atan(delta.y, delta.x);
+            float sinTheta = sin(theta);
+            float cosTheta = cos(theta);
+            vec3 dir = vec3(cos(phi) * sinTheta, sin(phi) * sinTheta, -cosTheta);
+
+            float halfRect = radians(uRectifiedFov * 0.5);
+            float tanHalf = tan(halfRect);
+            float tanHalfY = tanHalf / max(uAspect, 1e-6);
+            float projX = dir.x / max(-dir.z, 1e-6);
+            float projY = dir.y / max(-dir.z, 1e-6);
+            vec2 sampleUV = vec2(
+              0.5 + 0.5 * (projX / tanHalf),
+              0.5 - 0.5 * (projY / tanHalfY)
+            );
+
+            if (sampleUV.x < 0.0 || sampleUV.x > 1.0 || sampleUV.y < 0.0 || sampleUV.y > 1.0) {
+              gl_FragColor = vec4(0.0);
+              return;
+            }
+
+            gl_FragColor = texture2D(uTexture, sampleUV);
+          }
+        `;
+
+        lensProgram = createProgram(lensGl, vertexSource, fragmentSource);
+        lensGl.useProgram(lensProgram);
+
+        lensBuffer = lensGl.createBuffer();
+        lensGl.bindBuffer(lensGl.ARRAY_BUFFER, lensBuffer);
+        lensGl.bufferData(
+          lensGl.ARRAY_BUFFER,
+          new Float32Array([-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0]),
+          lensGl.STATIC_DRAW
+        );
+
+        const positionLocation = lensGl.getAttribLocation(lensProgram, 'aPosition');
+        lensGl.enableVertexAttribArray(positionLocation);
+        lensGl.vertexAttribPointer(positionLocation, 2, lensGl.FLOAT, false, 0, 0);
+
+        lensUniforms.texture = lensGl.getUniformLocation(lensProgram, 'uTexture');
+        lensUniforms.fisheyeFov = lensGl.getUniformLocation(lensProgram, 'uFisheyeFov');
+        lensUniforms.rectifiedFov = lensGl.getUniformLocation(lensProgram, 'uRectifiedFov');
+        lensUniforms.aspect = lensGl.getUniformLocation(lensProgram, 'uAspect');
+        lensUniforms.coeffs = lensGl.getUniformLocation(lensProgram, 'uCoefficients');
+        lensUniforms.center = lensGl.getUniformLocation(lensProgram, 'uCenter');
+        lensUniforms.scale = lensGl.getUniformLocation(lensProgram, 'uScale');
+
+        lensVideoTexture = lensGl.createTexture();
+        lensGl.bindTexture(lensGl.TEXTURE_2D, lensVideoTexture);
+        lensGl.texParameteri(lensGl.TEXTURE_2D, lensGl.TEXTURE_MIN_FILTER, lensGl.LINEAR);
+        lensGl.texParameteri(lensGl.TEXTURE_2D, lensGl.TEXTURE_MAG_FILTER, lensGl.LINEAR);
+        lensGl.texParameteri(lensGl.TEXTURE_2D, lensGl.TEXTURE_WRAP_S, lensGl.CLAMP_TO_EDGE);
+        lensGl.texParameteri(lensGl.TEXTURE_2D, lensGl.TEXTURE_WRAP_T, lensGl.CLAMP_TO_EDGE);
+        lensGl.uniform1i(lensUniforms.texture, 0);
+        lensGl.disable(lensGl.DEPTH_TEST);
+        lensGl.disable(lensGl.CULL_FACE);
+        lensGl.clearColor(0.0, 0.0, 0.0, 1.0);
+        lensGl.viewport(0, 0, width, height);
+        lensFrameReady = false;
+      }
+
+      function syncLensSize() {
+        if (!lensCanvas || !lensGl) {
+          return;
+        }
+        const width = Math.max(1, video.videoWidth || lensCanvas.width);
+        const height = Math.max(1, video.videoHeight || lensCanvas.height);
+        if (lensCanvas.width !== width || lensCanvas.height !== height) {
+          lensCanvas.width = width;
+          lensCanvas.height = height;
+          lensGl.viewport(0, 0, width, height);
+          lensFrameReady = false;
+        } else {
+          lensGl.viewport(0, 0, lensCanvas.width, lensCanvas.height);
+        }
+      }
+
+      function renderLensFrame() {
+        if (!state.fisheyeEnabled || !state.stream) {
+          lensFrameReady = false;
+          return false;
+        }
+        if (!video.videoWidth || !video.videoHeight) {
+          lensFrameReady = false;
+          return false;
+        }
+        const gl2 = ensureLensGL();
+        if (!gl2) {
+          lensFrameReady = false;
+          return false;
+        }
+        syncLensSize();
+        gl2.useProgram(lensProgram);
+        gl2.activeTexture(gl2.TEXTURE0);
+        gl2.bindTexture(gl2.TEXTURE_2D, lensVideoTexture);
+        gl2.pixelStorei(gl2.UNPACK_FLIP_Y_WEBGL, true);
+        try {
+          gl2.texImage2D(gl2.TEXTURE_2D, 0, gl2.RGB, gl2.RGB, gl2.UNSIGNED_BYTE, video);
+        } catch (error) {
+          console.warn('Lens warp 업데이트 실패', error);
+          lensFrameReady = false;
+          return false;
+        }
+        if (lensUniforms.fisheyeFov) {
+          gl2.uniform1f(lensUniforms.fisheyeFov, state.fisheyeFov);
+        }
+        if (lensUniforms.rectifiedFov) {
+          gl2.uniform1f(lensUniforms.rectifiedFov, state.rectifiedFov);
+        }
+        if (lensUniforms.aspect) {
+          gl2.uniform1f(lensUniforms.aspect, video.videoWidth / Math.max(video.videoHeight, 1));
+        }
+        if (state.calibration && lensUniforms.coeffs) {
+          const coeffs = state.calibration.coefficients;
+          gl2.uniform4f(lensUniforms.coeffs, coeffs[0], coeffs[1], coeffs[2], coeffs[3]);
+        }
+        if (state.calibration && lensUniforms.center) {
+          gl2.uniform2f(lensUniforms.center, state.calibration.center[0], state.calibration.center[1]);
+        }
+        if (lensUniforms.scale) {
+          const safeScale = Number.isFinite(state.calibrationScale) ? state.calibrationScale : 1.0;
+          gl2.uniform1f(lensUniforms.scale, safeScale);
+        }
+        gl2.clear(gl2.COLOR_BUFFER_BIT);
+        gl2.drawArrays(gl2.TRIANGLE_STRIP, 0, 4);
+        lensFrameReady = true;
+        return true;
+      }
+
+      function drawFisheyeGuides() {
+        if (!guideCtx || !guideCanvas) {
+          return;
+        }
+        syncGuideSize();
+        const width = guideCanvas.width;
+        const height = guideCanvas.height;
+        const fov = state.fisheyeFov;
+        if (guidesActive && width === lastGuideWidth && height === lastGuideHeight && Math.abs(fov - lastGuideFov) < 0.1) {
+          return;
+        }
+        guideCtx.clearRect(0, 0, width, height);
+
+        const centerX = width / 2;
+        const centerY = height / 2;
+        const margin = Math.max(width, height) * 0.02;
+        const maxRadius = Math.max(10, Math.min(width, height) / 2 - margin);
+        const halfFov = Math.max(1, fov * 0.5);
+
+        const step = halfFov > 120 ? 30 : halfFov > 90 ? 24 : 18;
+        const rings = [];
+        for (let angle = step; angle < halfFov; angle += step) {
+          rings.push(angle);
+        }
+        rings.push(halfFov);
+
+        guideCtx.strokeStyle = 'rgba(250, 204, 21, 0.7)';
+        guideCtx.lineWidth = 2.2;
+        guideCtx.setLineDash([6, 8]);
+        rings.forEach((angle) => {
+          const radius = (angle / halfFov) * maxRadius;
+          guideCtx.beginPath();
+          guideCtx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+          guideCtx.stroke();
+        });
+        guideCtx.setLineDash([]);
+
+        guideCtx.strokeStyle = 'rgba(74, 222, 128, 0.85)';
+        guideCtx.lineWidth = 1.6;
+        guideCtx.beginPath();
+        guideCtx.moveTo(centerX, centerY - maxRadius);
+        guideCtx.lineTo(centerX, centerY + maxRadius);
+        guideCtx.moveTo(centerX - maxRadius, centerY);
+        guideCtx.lineTo(centerX + maxRadius, centerY);
+        guideCtx.stroke();
+
+        guideCtx.font = "14px 'Inter', 'Pretendard', sans-serif";
+        guideCtx.fillStyle = 'rgba(250, 250, 115, 0.9)';
+        guideCtx.textAlign = 'center';
+        rings.forEach((angle) => {
+          const radius = (angle / halfFov) * maxRadius;
+          if (radius < 20) {
+            return;
+          }
+          guideCtx.fillText(`±${Math.round(angle)}°`, centerX, centerY - radius - 6);
+        });
+
+        lastGuideWidth = width;
+        lastGuideHeight = height;
+        lastGuideFov = fov;
+        guidesActive = true;
+      }
+
+      function ensureRectifiedGL() {
+        if (!rectifiedCanvas) {
+          return null;
+        }
+        if (!rectifiedGl) {
+          initRectifiedGL();
+        }
+        return rectifiedGl;
+      }
+
+      function initRectifiedGL() {
+        if (!rectifiedCanvas) {
+          return;
+        }
+        rectifiedGl = rectifiedCanvas.getContext('webgl');
+        if (!rectifiedGl) {
+          console.warn('Rectified view: WebGL 초기화 실패');
+          return;
+        }
+
+        const vertexSource = `
+          attribute vec2 aPosition;
+          varying vec2 vUV;
+          void main() {
+            vUV = (aPosition + 1.0) * 0.5;
+            gl_Position = vec4(aPosition, 0.0, 1.0);
+          }
+        `;
+
+        const fragmentSource = `
+          precision mediump float;
+          varying vec2 vUV;
+          uniform sampler2D uTexture;
+          uniform float uFisheyeFov;
+          uniform float uRectifiedFov;
+          uniform float uAspect;
+          uniform vec4 uCoefficients;
+          uniform vec2 uCenter;
+          uniform float uScale;
+          float fisheyeRadius(float theta) {
+            float theta2 = theta * theta;
+            float theta3 = theta2 * theta;
+            float theta5 = theta3 * theta2;
+            float theta7 = theta5 * theta2;
+            return uCoefficients.x * theta + uCoefficients.y * theta3 + uCoefficients.z * theta5 + uCoefficients.w * theta7;
+          }
+          void main() {
+            float halfRect = radians(uRectifiedFov * 0.5);
+            float tanHalf = tan(halfRect);
+            float tanHalfY = tanHalf / uAspect;
+            vec2 ndc = vec2(vUV.x * 2.0 - 1.0, 1.0 - vUV.y * 2.0);
+            vec3 dir = normalize(vec3(ndc.x * tanHalf, ndc.y * tanHalfY, -1.0));
+            float maxTheta = radians(uFisheyeFov * 0.5);
+            float theta = acos(clamp(-dir.z, -1.0, 1.0));
+            if (theta > maxTheta) {
+              gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+              return;
+            }
+            float radius = fisheyeRadius(theta);
+            float normalizedRadius = radius / max(uScale, 1e-6);
+            normalizedRadius = clamp(normalizedRadius, 0.0, 1.2);
+            float phi = atan(dir.y, dir.x);
+            vec2 offset = vec2(cos(phi), -sin(phi));
+            vec2 sampleUV = uCenter + normalizedRadius * offset;
+            sampleUV.x = 1.0 - sampleUV.x;
+            if (sampleUV.x < 0.0 || sampleUV.x > 1.0 || sampleUV.y < 0.0 || sampleUV.y > 1.0) {
+              gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+              return;
+            }
+            gl_FragColor = texture2D(uTexture, sampleUV);
+          }
+        `;
+
+        rectifiedProgram = createProgram(rectifiedGl, vertexSource, fragmentSource);
+        rectifiedGl.useProgram(rectifiedProgram);
+
+        rectifiedBuffer = rectifiedGl.createBuffer();
+        rectifiedGl.bindBuffer(rectifiedGl.ARRAY_BUFFER, rectifiedBuffer);
+        rectifiedGl.bufferData(
+          rectifiedGl.ARRAY_BUFFER,
+          new Float32Array([
+            -1, -1,
+             1, -1,
+            -1,  1,
+             1,  1,
+          ]),
+          rectifiedGl.STATIC_DRAW,
+        );
+
+        const positionLocation = rectifiedGl.getAttribLocation(rectifiedProgram, 'aPosition');
+        rectifiedGl.enableVertexAttribArray(positionLocation);
+        rectifiedGl.vertexAttribPointer(positionLocation, 2, rectifiedGl.FLOAT, false, 0, 0);
+
+        rectifiedUniforms.texture = rectifiedGl.getUniformLocation(rectifiedProgram, 'uTexture');
+        rectifiedUniforms.fisheyeFov = rectifiedGl.getUniformLocation(rectifiedProgram, 'uFisheyeFov');
+        rectifiedUniforms.rectifiedFov = rectifiedGl.getUniformLocation(rectifiedProgram, 'uRectifiedFov');
+        rectifiedUniforms.aspect = rectifiedGl.getUniformLocation(rectifiedProgram, 'uAspect');
+        rectifiedUniforms.coeffs = rectifiedGl.getUniformLocation(rectifiedProgram, 'uCoefficients');
+        rectifiedUniforms.center = rectifiedGl.getUniformLocation(rectifiedProgram, 'uCenter');
+        rectifiedUniforms.scale = rectifiedGl.getUniformLocation(rectifiedProgram, 'uScale');
+
+        rectifiedTexture = rectifiedGl.createTexture();
+        rectifiedGl.bindTexture(rectifiedGl.TEXTURE_2D, rectifiedTexture);
+        rectifiedGl.texParameteri(rectifiedGl.TEXTURE_2D, rectifiedGl.TEXTURE_MIN_FILTER, rectifiedGl.LINEAR);
+        rectifiedGl.texParameteri(rectifiedGl.TEXTURE_2D, rectifiedGl.TEXTURE_MAG_FILTER, rectifiedGl.LINEAR);
+        rectifiedGl.texParameteri(rectifiedGl.TEXTURE_2D, rectifiedGl.TEXTURE_WRAP_S, rectifiedGl.CLAMP_TO_EDGE);
+        rectifiedGl.texParameteri(rectifiedGl.TEXTURE_2D, rectifiedGl.TEXTURE_WRAP_T, rectifiedGl.CLAMP_TO_EDGE);
+        rectifiedGl.uniform1i(rectifiedUniforms.texture, 0);
+        rectifiedGl.disable(rectifiedGl.DEPTH_TEST);
+        rectifiedGl.disable(rectifiedGl.CULL_FACE);
+        rectifiedGl.clearColor(0.02, 0.04, 0.09, 1.0);
+        resizeRectifiedCanvas();
+      }
+
+      function resizeRectifiedCanvas() {
+        if (!rectifiedCanvas) {
+          return;
+        }
+        const pixelRatio = window.devicePixelRatio || 1;
+        let displayWidth = Math.floor(rectifiedCanvas.clientWidth * pixelRatio);
+        let displayHeight = Math.floor(rectifiedCanvas.clientHeight * pixelRatio);
+        if (displayWidth === 0 || displayHeight === 0) {
+          displayWidth = Math.max(1, Math.floor((rectifiedCanvas.width || 640)));
+          displayHeight = Math.max(1, Math.floor(displayWidth * 9 / 16));
+        }
+        if (rectifiedCanvas.width !== displayWidth || rectifiedCanvas.height !== displayHeight) {
+          rectifiedCanvas.width = displayWidth;
+          rectifiedCanvas.height = displayHeight;
+        }
+        if (rectifiedGl) {
+          rectifiedGl.viewport(0, 0, rectifiedCanvas.width, rectifiedCanvas.height);
+          if (rectifiedUniforms.aspect) {
+            rectifiedGl.uniform1f(rectifiedUniforms.aspect, rectifiedCanvas.width / rectifiedCanvas.height);
+          }
+        }
+      }
+
+      function renderRectifiedFrame() {
+        if (!state.fisheyeEnabled || !rectifiedCanvas) {
+          return;
+        }
+        if (!lensFrameReady && !renderLensFrame()) {
+          return;
+        }
+        const gl2 = ensureRectifiedGL();
+        if (!gl2) {
+          return;
+        }
+        resizeRectifiedCanvas();
+        if (rectifiedPanel && state.stream) {
+          rectifiedPanel.hidden = false;
+        }
+        gl2.useProgram(rectifiedProgram);
+        gl2.activeTexture(gl2.TEXTURE0);
+        gl2.bindTexture(gl2.TEXTURE_2D, rectifiedTexture);
+        gl2.pixelStorei(gl2.UNPACK_FLIP_Y_WEBGL, false);
+        try {
+          gl2.texImage2D(gl2.TEXTURE_2D, 0, gl2.RGB, gl2.RGB, gl2.UNSIGNED_BYTE, lensCanvas);
+        } catch (error) {
+          console.warn('Rectified view 업데이트 실패', error);
+          return;
+        }
+        if (rectifiedUniforms.fisheyeFov) {
+          gl2.uniform1f(rectifiedUniforms.fisheyeFov, state.fisheyeFov);
+        }
+        if (rectifiedUniforms.rectifiedFov) {
+          gl2.uniform1f(rectifiedUniforms.rectifiedFov, state.rectifiedFov);
+        }
+        if (rectifiedUniforms.aspect) {
+          gl2.uniform1f(rectifiedUniforms.aspect, rectifiedCanvas.width / rectifiedCanvas.height);
+        }
+        if (state.calibration && rectifiedUniforms.coeffs) {
+          const coeffs = state.calibration.coefficients;
+          gl2.uniform4f(rectifiedUniforms.coeffs, coeffs[0], coeffs[1], coeffs[2], coeffs[3]);
+        }
+        if (state.calibration && rectifiedUniforms.center) {
+          gl2.uniform2f(rectifiedUniforms.center, state.calibration.center[0], state.calibration.center[1]);
+        }
+        if (rectifiedUniforms.scale) {
+          const safeScale = Number.isFinite(state.calibrationScale) ? state.calibrationScale : 1.0;
+          gl2.uniform1f(rectifiedUniforms.scale, safeScale);
+        }
+        gl2.clear(gl2.COLOR_BUFFER_BIT);
+        gl2.drawArrays(gl2.TRIANGLE_STRIP, 0, 4);
+      }
+
+      function clearRectifiedFrame() {
+        if (rectifiedPanel) {
+          rectifiedPanel.hidden = true;
+        }
+        lensFrameReady = false;
+        if (!rectifiedCanvas || !rectifiedGl) {
+          return;
+        }
+        rectifiedGl.useProgram(rectifiedProgram);
+        rectifiedGl.clear(rectifiedGl.COLOR_BUFFER_BIT);
+      }
+
+      function updateFisheyeLabel(value) {
+        if (!fisheyeLabel) {
+          return;
+        }
+        const displayValue = Math.round(value !== undefined ? value : state.fisheyeFov);
+        fisheyeLabel.textContent = `보정 FOV ${displayValue}°`;
+      }
+
+      function updateFisheyeUI() {
+        if (fisheyeToggle) {
+          fisheyeToggle.classList.toggle('active', state.fisheyeEnabled);
+          fisheyeToggle.textContent = state.fisheyeEnabled ? '보정 보기: ON' : '왜곡 보정';
+        }
+        if (fisheyeControls) {
+          fisheyeControls.hidden = !state.fisheyeEnabled;
+        }
+        if (fisheyeFovSlider) {
+          fisheyeFovSlider.disabled = !state.fisheyeEnabled || !!(fisheyeToggle && fisheyeToggle.disabled);
+        }
+        if (rectifiedPanel) {
+          rectifiedPanel.hidden = !state.fisheyeEnabled || !state.stream;
+        }
+        if (!state.fisheyeEnabled) {
+          clearGuides();
+          clearRectifiedFrame();
+        }
+        updateFisheyeLabel();
+        updateViewMode();
+      }
+
+
+      video.addEventListener('loadeddata', () => {
+        setStatus(`카메라 신호 수신 중 (${video.videoWidth}×${video.videoHeight}).`);
+      });
+
+      function createShader(glContext, type, source) {
+        const shader = glContext.createShader(type);
+        glContext.shaderSource(shader, source);
+        glContext.compileShader(shader);
+        if (!glContext.getShaderParameter(shader, glContext.COMPILE_STATUS)) {
+          const info = glContext.getShaderInfoLog(shader);
+          glContext.deleteShader(shader);
+          throw new Error('셰이더 컴파일 실패: ' + info);
+        }
+        return shader;
+      }
+
+      function createProgram(glContext, vertexSource, fragmentSource) {
+        const vertexShader = createShader(glContext, glContext.VERTEX_SHADER, vertexSource);
+        const fragmentShader = createShader(glContext, glContext.FRAGMENT_SHADER, fragmentSource);
+        const programObject = glContext.createProgram();
+        glContext.attachShader(programObject, vertexShader);
+        glContext.attachShader(programObject, fragmentShader);
+        glContext.linkProgram(programObject);
+        if (!glContext.getProgramParameter(programObject, glContext.LINK_STATUS)) {
+          const info = glContext.getProgramInfoLog(programObject);
+          glContext.deleteProgram(programObject);
+          throw new Error('프로그램 링크 실패: ' + info);
+        }
+        glContext.deleteShader(vertexShader);
+        glContext.deleteShader(fragmentShader);
+        return programObject;
+      }
+
+      function createSphere(radius, latBands, lonBands) {
+        const positions = [];
+        const texCoords = [];
+        const indices = [];
+
+        for (let lat = 0; lat <= latBands; lat += 1) {
+          const theta = (lat * Math.PI) / latBands;
+          const sinTheta = Math.sin(theta);
+          const cosTheta = Math.cos(theta);
+
+          for (let lon = 0; lon <= lonBands; lon += 1) {
+            const phi = (lon * 2 * Math.PI) / lonBands;
+            const sinPhi = Math.sin(phi);
+            const cosPhi = Math.cos(phi);
+
+            const x = sinTheta * cosPhi;
+            const y = cosTheta;
+            const z = sinTheta * sinPhi;
+
+            positions.push(radius * x, radius * y, radius * z);
+            texCoords.push(1 - lon / lonBands, lat / latBands);
+          }
+        }
+
+        for (let lat = 0; lat < latBands; lat += 1) {
+          for (let lon = 0; lon < lonBands; lon += 1) {
+            const first = lat * (lonBands + 1) + lon;
+            const second = first + lonBands + 1;
+
+            indices.push(first, second, first + 1);
+            indices.push(second, second + 1, first + 1);
+          }
+        }
+
+        return {
+          positions: new Float32Array(positions),
+          texCoords: new Float32Array(texCoords),
+          indices: new Uint16Array(indices),
+        };
+      }
+
+      function mat4Identity() {
+        return new Float32Array([
+          1, 0, 0, 0,
+          0, 1, 0, 0,
+          0, 0, 1, 0,
+          0, 0, 0, 1,
+        ]);
+      }
+
+      function mat4Multiply(out, a, b) {
+        const a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3];
+        const a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];
+        const a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
+        const a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15];
+
+        const b00 = b[0], b01 = b[1], b02 = b[2], b03 = b[3];
+        const b10 = b[4], b11 = b[5], b12 = b[6], b13 = b[7];
+        const b20 = b[8], b21 = b[9], b22 = b[10], b23 = b[11];
+        const b30 = b[12], b31 = b[13], b32 = b[14], b33 = b[15];
+
+        out[0] = a00 * b00 + a10 * b01 + a20 * b02 + a30 * b03;
+        out[1] = a01 * b00 + a11 * b01 + a21 * b02 + a31 * b03;
+        out[2] = a02 * b00 + a12 * b01 + a22 * b02 + a32 * b03;
+        out[3] = a03 * b00 + a13 * b01 + a23 * b02 + a33 * b03;
+        out[4] = a00 * b10 + a10 * b11 + a20 * b12 + a30 * b13;
+        out[5] = a01 * b10 + a11 * b11 + a21 * b12 + a31 * b13;
+        out[6] = a02 * b10 + a12 * b11 + a22 * b12 + a32 * b13;
+        out[7] = a03 * b10 + a13 * b11 + a23 * b12 + a33 * b13;
+        out[8] = a00 * b20 + a10 * b21 + a20 * b22 + a30 * b23;
+        out[9] = a01 * b20 + a11 * b21 + a21 * b22 + a31 * b23;
+        out[10] = a02 * b20 + a12 * b21 + a22 * b22 + a32 * b23;
+        out[11] = a03 * b20 + a13 * b21 + a23 * b22 + a33 * b23;
+        out[12] = a00 * b30 + a10 * b31 + a20 * b32 + a30 * b33;
+        out[13] = a01 * b30 + a11 * b31 + a21 * b32 + a31 * b33;
+        out[14] = a02 * b30 + a12 * b31 + a22 * b32 + a32 * b33;
+        out[15] = a03 * b30 + a13 * b31 + a23 * b32 + a33 * b33;
+        return out;
+      }
+
+      function mat4Perspective(out, fovRadians, aspect, near, far) {
+        const f = 1.0 / Math.tan(fovRadians / 2);
+        const nf = 1 / (near - far);
+
+        out[0] = f / aspect;
+        out[1] = 0;
+        out[2] = 0;
+        out[3] = 0;
+
+        out[4] = 0;
+        out[5] = f;
+        out[6] = 0;
+        out[7] = 0;
+
+        out[8] = 0;
+        out[9] = 0;
+        out[10] = (far + near) * nf;
+        out[11] = -1;
+
+        out[12] = 0;
+        out[13] = 0;
+        out[14] = (2 * far * near) * nf;
+        out[15] = 0;
+
+        return out;
+      }
+
+      function mat4FromYawPitch(yaw, pitch) {
+        const cosYaw = Math.cos(yaw);
+        const sinYaw = Math.sin(yaw);
+        const cosPitch = Math.cos(pitch);
+        const sinPitch = Math.sin(pitch);
+
+        const yawMatrix = new Float32Array([
+          cosYaw, 0, -sinYaw, 0,
+          0, 1, 0, 0,
+          sinYaw, 0, cosYaw, 0,
+          0, 0, 0, 1,
+        ]);
+
+        const pitchMatrix = new Float32Array([
+          1, 0, 0, 0,
+          0, cosPitch, sinPitch, 0,
+          0, -sinPitch, cosPitch, 0,
+          0, 0, 0, 1,
+        ]);
+
+        return mat4Multiply(new Float32Array(16), yawMatrix, pitchMatrix);
+      }
+
+      function initWebGL() {
+        gl = canvas.getContext('webgl');
+        if (!gl) {
+          setStatus('이 브라우저는 WebGL을 지원하지 않습니다. 최신 브라우저를 사용해 주세요.');
+          return;
+        }
+
+        const vertexShaderSource = `
+          attribute vec3 aPosition;
+          attribute vec2 aTexCoord;
+          varying vec2 vTexCoord;
+          varying vec3 vDirection;
+          uniform mat4 uMatrix;
+          uniform mat3 uViewRotation;
+          void main() {
+            vec3 position = vec3(-aPosition.x, aPosition.y, aPosition.z);
+            vTexCoord = vec2(aTexCoord.s, 1.0 - aTexCoord.t);
+            vDirection = normalize(uViewRotation * position);
+            gl_Position = uMatrix * vec4(position, 1.0);
+          }
+        `;
+
+        const fragmentShaderSource = `
+          precision mediump float;
+          varying vec2 vTexCoord;
+          varying vec3 vDirection;
+          uniform sampler2D uTexture;
+          uniform float uUseFisheye;
+          uniform float uFisheyeFov;
+          uniform vec4 uCalibCoeffs;
+          uniform vec2 uCalibCenter;
+          uniform float uCalibScale;
+          float fisheyeRadius(float theta) {
+            float theta2 = theta * theta;
+            float theta3 = theta2 * theta;
+            float theta5 = theta3 * theta2;
+            float theta7 = theta5 * theta2;
+            return uCalibCoeffs.x * theta + uCalibCoeffs.y * theta3 + uCalibCoeffs.z * theta5 + uCalibCoeffs.w * theta7;
+          }
+          void main() {
+            vec4 color;
+            if (uUseFisheye > 0.5) {
+              vec3 dir = normalize(vDirection);
+              float maxTheta = radians(uFisheyeFov * 0.5);
+              float theta = acos(clamp(-dir.z, -1.0, 1.0));
+              if (theta > maxTheta) {
+                color = vec4(0.0, 0.0, 0.0, 1.0);
+              } else {
+                float radius = fisheyeRadius(theta);
+                float normalizedRadius = radius / max(uCalibScale, 1e-6);
+                normalizedRadius = clamp(normalizedRadius, 0.0, 1.2);
+                float phi = atan(dir.y, dir.x);
+                vec2 offset = vec2(cos(phi), -sin(phi));
+                vec2 sampleUV = uCalibCenter + normalizedRadius * offset;
+                sampleUV.x = 1.0 - sampleUV.x;
+                if (sampleUV.x < 0.0 || sampleUV.x > 1.0 || sampleUV.y < 0.0 || sampleUV.y > 1.0) {
+                  color = vec4(0.0, 0.0, 0.0, 1.0);
+                } else {
+                  color = texture2D(uTexture, sampleUV);
+                }
+              }
+            } else {
+              vec2 uv = vec2(1.0 - vTexCoord.x, vTexCoord.y);
+              color = texture2D(uTexture, uv);
+            }
+            gl_FragColor = color;
+          }
+        `;
+
+        program = createProgram(gl, vertexShaderSource, fragmentShaderSource);
+        gl.useProgram(program);
+
+        const sphere = createSphere(1, 64, 128);
+        buffers = {
+          position: gl.createBuffer(),
+          texCoord: gl.createBuffer(),
+          indices: gl.createBuffer(),
+          count: sphere.indices.length,
+        };
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.position);
+        gl.bufferData(gl.ARRAY_BUFFER, sphere.positions, gl.STATIC_DRAW);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.texCoord);
+        gl.bufferData(gl.ARRAY_BUFFER, sphere.texCoords, gl.STATIC_DRAW);
+
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.indices);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, sphere.indices, gl.STATIC_DRAW);
+
+        const positionLocation = gl.getAttribLocation(program, 'aPosition');
+        const texCoordLocation = gl.getAttribLocation(program, 'aTexCoord');
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.position);
+        gl.enableVertexAttribArray(positionLocation);
+        gl.vertexAttribPointer(positionLocation, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.texCoord);
+        gl.enableVertexAttribArray(texCoordLocation);
+        gl.vertexAttribPointer(texCoordLocation, 2, gl.FLOAT, false, 0, 0);
+
+        matrixLocation = gl.getUniformLocation(program, 'uMatrix');
+        textureLocation = gl.getUniformLocation(program, 'uTexture');
+        viewRotationLocation = gl.getUniformLocation(program, 'uViewRotation');
+        useFisheyeLocation = gl.getUniformLocation(program, 'uUseFisheye');
+        fisheyeFovLocation = gl.getUniformLocation(program, 'uFisheyeFov');
+        fisheyeCenterLocation = gl.getUniformLocation(program, 'uFisheyeCenter');
+        calibrationCoeffsLocation = gl.getUniformLocation(program, 'uCalibCoeffs');
+        calibrationCenterLocation = gl.getUniformLocation(program, 'uCalibCenter');
+        calibrationScaleLocation = gl.getUniformLocation(program, 'uCalibScale');
+        gl.uniform1i(textureLocation, 0);
+
+        if (viewRotationLocation !== null && viewRotationLocation !== undefined) {
+          gl.uniformMatrix3fv(viewRotationLocation, false, new Float32Array([
+            1, 0, 0,
+            0, 1, 0,
+            0, 0, 1,
+          ]));
+        }
+        if (useFisheyeLocation !== null && useFisheyeLocation !== undefined) {
+          gl.uniform1f(useFisheyeLocation, state.fisheyeEnabled ? 1.0 : 0.0);
+        }
+        if (fisheyeFovLocation !== null && fisheyeFovLocation !== undefined) {
+          gl.uniform1f(fisheyeFovLocation, state.fisheyeFov);
+        }
+        if (fisheyeCenterLocation !== null && fisheyeCenterLocation !== undefined) {
+          gl.uniform2f(fisheyeCenterLocation, 0.5, 0.5);
+        }
+
+        texture = gl.createTexture();
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
+        gl.disable(gl.CULL_FACE);
+
+        resizeCanvas();
+        updateCalibrationScale();
+        calibrationUniformsDirty = true;
+        updateCalibrationUniforms();
+      }
+
+      function resizeCanvas() {
+        const pixelRatio = window.devicePixelRatio || 1;
+        const displayWidth = Math.floor(canvas.clientWidth * pixelRatio);
+        const displayHeight = Math.floor(canvas.clientHeight * pixelRatio);
+        if (canvas.width !== displayWidth || canvas.height !== displayHeight) {
+          canvas.width = displayWidth;
+          canvas.height = displayHeight;
+        }
+        if (gl) {
+          gl.viewport(0, 0, canvas.width, canvas.height);
+        }
+        syncGuideSize(displayWidth, displayHeight);
+      }
+
+      function render() {
+        if (!gl || !buffers) {
+          return;
+        }
+
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.clearColor(0.02, 0.06, 0.12, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+        if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+          if (!state.videoReady) {
+            setStatus('화면을 드래그해서 시점을 바꿔보세요.');
+            state.videoReady = true;
+          }
+          const useLens = state.fisheyeEnabled && state.stream;
+          if (useLens && !renderLensFrame()) {
+            lensFrameReady = false;
+          }
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, texture);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          const source = useLens && lensFrameReady ? lensCanvas : video;
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
+
+          if (showPreview && debugCtx) {
+            syncPreviewSize();
+            try {
+              debugCtx.drawImage(video, 0, 0, debugCanvas.width, debugCanvas.height);
+            } catch (drawError) {
+              console.warn('디버그 캔버스 업데이트 실패', drawError);
+            }
+          }
+        }
+
+        const projection = mat4Perspective(new Float32Array(16), (state.fov * Math.PI) / 180, canvas.width / canvas.height, 0.1, 20);
+        const rotation = mat4FromYawPitch(state.yaw, state.pitch);
+        const matrix = mat4Multiply(new Float32Array(16), projection, rotation);
+        const rotation3 = new Float32Array([
+          rotation[0], rotation[1], rotation[2],
+          rotation[4], rotation[5], rotation[6],
+          rotation[8], rotation[9], rotation[10],
+        ]);
+
+        if (viewRotationLocation !== null && viewRotationLocation !== undefined) {
+          gl.uniformMatrix3fv(viewRotationLocation, false, rotation3);
+        }
+        if (useFisheyeLocation !== null && useFisheyeLocation !== undefined) {
+          gl.uniform1f(useFisheyeLocation, state.fisheyeEnabled && state.stream ? 1.0 : 0.0);
+        }
+        if (fisheyeFovLocation !== null && fisheyeFovLocation !== undefined) {
+          gl.uniform1f(fisheyeFovLocation, state.fisheyeFov);
+        }
+        if (calibrationUniformsDirty) {
+          updateCalibrationUniforms();
+        }
+
+        gl.uniformMatrix4fv(matrixLocation, false, matrix);
+
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.indices);
+        gl.drawElements(gl.TRIANGLES, buffers.count, gl.UNSIGNED_SHORT, 0);
+
+        if (state.fisheyeEnabled && state.stream) {
+          drawFisheyeGuides();
+          renderRectifiedFrame();
+        } else {
+          clearGuides();
+          if (rectifiedPanel) {
+            rectifiedPanel.hidden = true;
+          }
+        }
+
+        const glError = gl.getError();
+        if (glError !== gl.NO_ERROR) {
+          console.warn('WebGL error code:', glError);
+          setStatus('WebGL 오류 코드: ' + glError + ' (콘솔 참조)');
+        }
+
+        state.animationId = requestAnimationFrame(render);
+      }
+
+      function stopCamera() {
+        if (state.stream) {
+          state.stream.getTracks().forEach((track) => track.stop());
+          state.stream = null;
+        }
+        if (state.animationId) {
+          cancelAnimationFrame(state.animationId);
+          state.animationId = null;
+        }
+        state.videoReady = false;
+        state.fisheyeEnabled = false;
+        lensFrameReady = false;
+        if (debugCtx && debugCanvas) {
+          debugCtx.clearRect(0, 0, debugCanvas.width, debugCanvas.height);
+        }
+        showPreview = false;
+        if (previewPanel) {
+          previewPanel.hidden = true;
+        }
+        if (previewToggle) {
+          previewToggle.disabled = true;
+          previewToggle.textContent = '디버그 프리뷰';
+        }
+        if (fisheyeToggle) {
+          fisheyeToggle.disabled = true;
+        }
+        if (fisheyeFovSlider) {
+          fisheyeFovSlider.disabled = true;
+        }
+        updateFisheyeUI();
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        setStatus('카메라를 중지했습니다. 다시 시작하려면 "카메라 시작"을 눌러주세요.');
+      }
+
+      async function startCamera() {
+        if (state.stream) {
+          return;
+        }
+        try {
+          setStatus('카메라 권한을 요청하고 있습니다...');
+          const constraints = {
+            audio: false,
+            video: {
+              facingMode: 'environment',
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+          };
+          const stream = await navigator.mediaDevices.getUserMedia(constraints);
+          video.srcObject = stream;
+
+          const ensureLoaded = new Promise((resolve) => {
+            if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+              resolve();
+            } else {
+              video.addEventListener('loadeddata', resolve, { once: true });
+            }
+          });
+
+          await video.play();
+          await ensureLoaded;
+
+          syncPreviewSize();
+
+          state.stream = stream;
+          startBtn.disabled = true;
+          stopBtn.disabled = false;
+          if (previewToggle) {
+            previewToggle.disabled = false;
+          }
+          if (fisheyeToggle) {
+            fisheyeToggle.disabled = false;
+          }
+          if (fisheyeFovSlider) {
+            fisheyeFovSlider.disabled = !state.fisheyeEnabled;
+          }
+          updateFisheyeUI();
+          resizeCanvas();
+          updateViewMode();
+          setStatus(`카메라 준비 완료 (${video.videoWidth}×${video.videoHeight}). 360 뷰가 로딩되는 중입니다...`);
+          if (!gl) {
+            initWebGL();
+          }
+          state.animationId = requestAnimationFrame(render);
+        } catch (error) {
+          console.error(error);
+          setStatus('카메라에 접근할 수 없습니다. 권한 설정이나 다른 앱 사용 여부를 확인하세요.');
+        }
+      }
+
+      function onPointerDown(event) {
+        state.pointerActive = true;
+        state.pointerId = event.pointerId;
+        state.lastX = event.clientX;
+        state.lastY = event.clientY;
+        canvas.setPointerCapture(event.pointerId);
+      }
+
+      function onPointerMove(event) {
+        if (!state.pointerActive || event.pointerId !== state.pointerId) {
+          return;
+        }
+        const deltaX = event.clientX - state.lastX;
+        const deltaY = event.clientY - state.lastY;
+        state.lastX = event.clientX;
+        state.lastY = event.clientY;
+        const rotationSpeed = 0.0035;
+        state.yaw -= deltaX * rotationSpeed;
+        state.pitch += deltaY * rotationSpeed;
+        const limit = Math.PI / 2 - 0.1;
+        state.pitch = Math.max(-limit, Math.min(limit, state.pitch));
+      }
+
+      function onPointerUp(event) {
+        if (event.pointerId === state.pointerId) {
+          state.pointerActive = false;
+          canvas.releasePointerCapture(event.pointerId);
+        }
+      }
+
+      function onWheel(event) {
+        event.preventDefault();
+        const delta = event.deltaY > 0 ? 1 : -1;
+        const next = state.fov + delta * 2;
+        state.fov = Math.min(110, Math.max(50, next));
+        fovSlider.value = String(Math.round(state.fov));
+      }
+
+      if (previewToggle) {
+        previewToggle.addEventListener('click', () => {
+          showPreview = !showPreview;
+          if (previewPanel) {
+            previewPanel.hidden = !showPreview;
+          }
+          if (previewToggle) {
+            previewToggle.textContent = showPreview ? '디버그 프리뷰 숨기기' : '디버그 프리뷰';
+          }
+          if (showPreview) {
+            syncPreviewSize();
+          }
+        });
+      }
+
+      if (calibrationPresetSelect) {
+        calibrationPresetSelect.addEventListener('change', (event) => {
+          applyCalibration(event.target.value);
+        });
+      }
+
+      if (fisheyeToggle) {
+        fisheyeToggle.addEventListener('click', () => {
+          if (fisheyeToggle.disabled) {
+            return;
+          }
+          state.fisheyeEnabled = !state.fisheyeEnabled;
+          updateFisheyeUI();
+          if (state.fisheyeEnabled && state.stream) {
+            drawFisheyeGuides();
+            renderRectifiedFrame();
+          } else {
+            clearGuides();
+            clearRectifiedFrame();
+          }
+          setStatus(state.fisheyeEnabled ? '피쉬아이 왜곡 보정이 활성화되었습니다. 가이드라인을 참고해 보정 FOV를 조정하세요.' : '피쉬아이 왜곡 보정을 종료했습니다.');
+        });
+      }
+
+      if (fisheyeFovSlider) {
+        fisheyeFovSlider.addEventListener('input', (event) => {
+          const value = parseFloat(event.target.value);
+          state.fisheyeFov = value;
+          state.rectifiedFov = value;
+          if (calibrationPresetSelect && calibrationPresetSelect.value !== 'custom') {
+            calibrationPresetSelect.value = 'custom';
+            state.calibrationId = 'custom';
+          }
+          updateCalibrationScale();
+          if (gl) {
+            updateCalibrationUniforms();
+          }
+          lensFrameReady = false;
+          updateFisheyeLabel(value);
+          if (state.fisheyeEnabled) {
+            setStatus(`보정 FOV를 ${Math.round(value)}°로 조정했습니다.`);
+            drawFisheyeGuides();
+            renderRectifiedFrame();
+          }
+        });
+      }
+
+      startBtn.addEventListener('click', startCamera);
+      stopBtn.addEventListener('click', stopCamera);
+      fovSlider.addEventListener('input', (event) => {
+        const value = parseFloat(event.target.value);
+        state.fov = value;
+      });
+
+      canvas.addEventListener('pointerdown', onPointerDown);
+      canvas.addEventListener('pointermove', onPointerMove);
+      canvas.addEventListener('pointerup', onPointerUp);
+      canvas.addEventListener('pointercancel', onPointerUp);
+      canvas.addEventListener('wheel', onWheel, { passive: false });
+
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+        resizeRectifiedCanvas();
+      });
+      window.addEventListener('beforeunload', stopCamera);
+
+      if (!('mediaDevices' in navigator && navigator.mediaDevices.getUserMedia)) {
+        setStatus('이 브라우저는 카메라 접근을 지원하지 않습니다. 최신 브라우저를 사용하세요.');
+        startBtn.disabled = true;
+      }
+
+      if (calibrationPresetSelect) {
+        applyCalibration(calibrationPresetSelect.value);
+      } else {
+        applyCalibration('equidistant180');
+      }
+      if (!state.stream) {
+        setStatus('카메라를 시작해 주세요.');
+      }
+
+      updateFisheyeUI();
+      initWebGL();
+    })();
+  </script>
+</body>
+</html>
